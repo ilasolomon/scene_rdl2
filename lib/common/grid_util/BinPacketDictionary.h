@@ -7,6 +7,7 @@
 
 #include <functional>
 #include <string>
+#include <functional>
 
 namespace scene_rdl2 {
 namespace grid_util {
