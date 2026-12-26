@@ -2480,7 +2480,21 @@ RDL2_LUA_DEFINE(lightSetLen)
 
 RDL2_LUA_DEFINE(lightSetCall)
 {
-    return commonCall<LightSet, Light>("LightSet", "Light");
+    // LightSet("name") { light, ..., ["direct_only"] = true } : the table lists
+    // the lights, and its "direct_only" field (optional) sets that attribute.
+    const int result = commonCall<LightSet, Light>("LightSet", "Light");
+    lua_getfield(mLua, 2, "direct_only");
+    LuaPopGuard popGuard(mLua, 1);
+    if (!lua_isnil(mLua, -1)) {
+        if (!lua_isboolean(mLua, -1)) {
+            return luaL_argerror(mLua, 2, "\"direct_only\" must be a boolean");
+        }
+        LightSet* set = unboxPtr<SceneObject>(lua_touserdata(mLua, 1))->asA<LightSet>();
+        SceneObject::UpdateGuard guard(set);
+        set->set(set->getSceneClass().getAttributeKey<Bool>("direct_only"),
+                 static_cast<Bool>(lua_toboolean(mLua, -1)));
+    }
+    return result;
 }
 
 // ---------------------------------------------------------------------------

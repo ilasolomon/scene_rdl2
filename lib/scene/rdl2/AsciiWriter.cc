@@ -797,6 +797,10 @@ AsciiWriter::toStream(std::ostream& output) const
             writeSet(output, so->asA<ShadowReceiverSet>()->getGeometries());
         } else if (so->isA<LightSet>()) {
             writeSet(output, so->asA<LightSet>()->getLights());
+            // The one LightSet attribute that isn't its lights, after them.
+            if (so->asA<LightSet>()->getDirectOnly()) {
+                output << mIndent << "[\"direct_only\"] = true,\n";
+            }
         } else if (so->isA<Layer>()) {
             writeLayer(output, so->asA<Layer>());
         } else if (so->isA<TraceSet>()) {

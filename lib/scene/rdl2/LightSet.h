@@ -46,6 +46,11 @@ public:
     /// Retrieves the set of unique Lights in this LightSet.
     finline const SceneObjectVector& getLights() const;
 
+    /// True if the set only selects the lights a lobe takes directly : paths
+    /// continuing from the lobe are then lit as if it had no light set. By
+    /// default a lobe's light set applies to the rest of the path too.
+    finline bool getDirectOnly() const;
+
     /**
      * Adds the given Light to the LightSet, if it is not already a member of
      * the set. If it is already a member of the set, this does nothing.
@@ -91,9 +96,12 @@ public:
 
 protected:
     static AttributeKey<SceneObjectVector> sLightsKey;
+    static AttributeKey<Bool> sDirectOnlyKey;
 };
 
 const SceneObjectVector& LightSet::getLights() const { return get(sLightsKey); }
+
+bool LightSet::getDirectOnly() const { return get(sDirectOnlyKey); }
 
 template <>
 inline const LightSet*

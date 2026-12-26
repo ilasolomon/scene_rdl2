@@ -22,6 +22,7 @@ namespace scene_rdl2 {
 namespace rdl2 {
 
 AttributeKey<SceneObjectVector> LightSet::sLightsKey;
+AttributeKey<Bool> LightSet::sDirectOnlyKey;
 
 LightSet::LightSet(const SceneClass& sceneClass, const std::string& name) :
     Parent(sceneClass, name)
@@ -38,6 +39,12 @@ LightSet::declare(SceneClass& sceneClass)
     sLightsKey = sceneClass.declareAttribute<SceneObjectVector>("lights", FLAGS_NONE, INTERFACE_LIGHT);
     sceneClass.setMetadata(sLightsKey, "comment",
         "List of lights that belong to this LightSet");
+
+    sDirectOnlyKey = sceneClass.declareAttribute<Bool>("direct_only", false, {"direct only"});
+    sceneClass.setMetadata(sDirectOnlyKey, "comment",
+        "When on, a material lobe using this LightSet takes only these lights directly, "
+        "and the paths continuing from the lobe are lit as if it had no LightSet. When off "
+        "(the default), the LightSet also applies to the light those paths gather.");
 
     return interface | INTERFACE_LIGHTSET;
 }
