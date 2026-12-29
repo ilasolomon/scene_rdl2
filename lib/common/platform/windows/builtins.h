@@ -10,6 +10,7 @@
 
 #include <intrin.h>
 #include <immintrin.h>
+#include <malloc.h>
 
 __forceinline int __builtin_clz(unsigned int v) { return static_cast<int>(_lzcnt_u32(v)); }
 __forceinline int __builtin_clzll(unsigned long long v) { return static_cast<int>(_lzcnt_u64(v)); }
@@ -28,7 +29,14 @@ __forceinline float _cvtsh_ss(unsigned short v) { return _mm_cvtss_f32(_mm_cvtph
 
 #define __builtin_expect(value, expected) (value)
 #define __builtin_prefetch(address, ...) _mm_prefetch(reinterpret_cast<const char*>(address), _MM_HINT_T0)
+#define __builtin_assume_aligned(pointer, ...) (pointer)
+#define __builtin_bswap32(value) _byteswap_ulong(value)
+#define __builtin_bswap64(value) _byteswap_uint64(value)
 #define __builtin_unreachable() __assume(0)
+
+// Not a built-in function, but Microsoft's <malloc.h>, which can't be replaced, doesn't have it.
+inline int malloc_trim(size_t) { return _heapmin() == 0; }
+
 #ifndef __PRETTY_FUNCTION__
 #define __PRETTY_FUNCTION__ __FUNCSIG__
 #endif

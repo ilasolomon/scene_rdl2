@@ -19,95 +19,10 @@
 #endif
 
 #if defined(_MSC_VER)
-#include <cstdint>
-#include <cstring>
-#include <intrin.h>
+#include <gcc_atomics.h>
 #endif
 
 namespace af_detail {
-
-#if defined(_MSC_VER)
-// The GCC intrinsics used below, for floating point types. The Interlocked functions are full barriers, and
-// x86-64's loads and stores have acquire and release semantics, so the weaker memory orders are always met.
-enum { __ATOMIC_RELAXED, __ATOMIC_CONSUME, __ATOMIC_ACQUIRE, __ATOMIC_RELEASE, __ATOMIC_ACQ_REL, __ATOMIC_SEQ_CST };
-
-constexpr bool __atomic_always_lock_free(std::size_t size, const void*) { return size == 4 || size == 8; }
-constexpr bool __atomic_is_lock_free(std::size_t size, const void*) { return size == 4 || size == 8; }
-
-template <typename T, typename V>
-bool __atomic_compare_exchange(T* ptr, V* expected, V* desired, bool, int, int) noexcept
-{
-    static_assert(sizeof(T) == 4 || sizeof(T) == 8);
-    if constexpr (sizeof(T) == 4) {
-        long e, d;
-        std::memcpy(&e, expected, 4);
-        std::memcpy(&d, desired, 4);
-        const long previous = _InterlockedCompareExchange(reinterpret_cast<volatile long*>(ptr), d, e);
-        if (previous == e) return true;
-        std::memcpy(expected, &previous, 4);
-    } else {
-        __int64 e, d;
-        std::memcpy(&e, expected, 8);
-        std::memcpy(&d, desired, 8);
-        const __int64 previous = _InterlockedCompareExchange64(reinterpret_cast<volatile __int64*>(ptr), d, e);
-        if (previous == e) return true;
-        std::memcpy(expected, &previous, 8);
-    }
-    return false;
-}
-
-template <typename T, typename V>
-void __atomic_exchange(T* ptr, V* desired, V* result, int) noexcept
-{
-    static_assert(sizeof(T) == 4 || sizeof(T) == 8);
-    if constexpr (sizeof(T) == 4) {
-        long d;
-        std::memcpy(&d, desired, 4);
-        const long previous = _InterlockedExchange(reinterpret_cast<volatile long*>(ptr), d);
-        std::memcpy(result, &previous, 4);
-    } else {
-        __int64 d;
-        std::memcpy(&d, desired, 8);
-        const __int64 previous = _InterlockedExchange64(reinterpret_cast<volatile __int64*>(ptr), d);
-        std::memcpy(result, &previous, 8);
-    }
-}
-
-template <typename T, typename V>
-void __atomic_load(const T* ptr, V* result, int) noexcept
-{
-    static_assert(sizeof(T) == 4 || sizeof(T) == 8);
-    if constexpr (sizeof(T) == 4) {
-        const __int32 v = __iso_volatile_load32(reinterpret_cast<const volatile __int32*>(ptr));
-        std::memcpy(result, &v, 4);
-    } else {
-        const __int64 v = __iso_volatile_load64(reinterpret_cast<const volatile __int64*>(ptr));
-        std::memcpy(result, &v, 8);
-    }
-    _ReadWriteBarrier();
-}
-
-template <typename T, typename V>
-void __atomic_store(T* ptr, V* value, int order) noexcept
-{
-    static_assert(sizeof(T) == 4 || sizeof(T) == 8);
-    if (order == __ATOMIC_SEQ_CST) {
-        V previous;
-        __atomic_exchange(ptr, value, &previous, order);
-        return;
-    }
-    _ReadWriteBarrier();
-    if constexpr (sizeof(T) == 4) {
-        __int32 v;
-        std::memcpy(&v, value, 4);
-        __iso_volatile_store32(reinterpret_cast<volatile __int32*>(ptr), v);
-    } else {
-        __int64 v;
-        std::memcpy(&v, value, 8);
-        __iso_volatile_store64(reinterpret_cast<volatile __int64*>(ptr), v);
-    }
-}
-#endif // defined(_MSC_VER)
 
 // We do a lot of casting to integer values for the intrinsics interface. Let's make sure we are casting the values we
 // think we are.

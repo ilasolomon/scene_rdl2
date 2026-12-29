@@ -4,18 +4,26 @@
 // Implements the POSIX functions declared by the headers in this directory, which is only used on Windows.
 
 #include "dlfcn.h"
+#include "execinfo.h"
+#include "glob.h"
 #include "pthread.h"
 #include "pwd.h"
 #include "sched.h"
+#include "sys/ioctl.h"
 #include "sys/mman.h"
+#include "sys/sendfile.h"
+#include "sys/syscall.h"
 #include "sys/time.h"
 #include "unistd.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cerrno>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include <windows.h>
 
@@ -77,6 +85,20 @@ sleep(unsigned int seconds)
 }
 
 int
+nanosleep(const struct timespec* duration, struct timespec* remaining)
+{
+    // Windows sleeps for a millisecond at least, so only give up the rest of this thread's turn if that's too long
+    const auto d = std::chrono::seconds(duration->tv_sec) + std::chrono::nanoseconds(duration->tv_nsec);
+    if (d < std::chrono::microseconds(100)) {
+        std::this_thread::yield();
+    } else {
+        std::this_thread::sleep_for(d);
+    }
+    if (remaining) *remaining = {};
+    return 0;
+}
+
+int
 gethostname(char* name, size_t size)
 {
     DWORD s = static_cast<DWORD>(size);
@@ -107,8 +129,25 @@ sysconf(int name)
 }
 
 int
-clock_gettime(int clock, struct timespec* t)
+clock_gettime(clockid_t clock, struct timespec* t)
 {
+    if (clock == CLOCK_THREAD_CPUTIME_ID) {
+        // GetThreadTimes() only advances every 16 ms, so use the thread's cycle count, which runs at the nominal
+        // speed of the processor.
+        static const double nanosecondsPerCycle = [] {
+            DWORD megahertz = 0;
+            DWORD size = sizeof(megahertz);
+            RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"~MHz",
+                         RRF_RT_REG_DWORD, nullptr, &megahertz, &size);
+            return megahertz ? 1000.0 / megahertz : 1.0;
+        }();
+        ULONG64 cycles = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &cycles);
+        const long long nanoseconds = static_cast<long long>(static_cast<double>(cycles) * nanosecondsPerCycle);
+        t->tv_sec = nanoseconds / 1000000000;
+        t->tv_nsec = static_cast<long>(nanoseconds % 1000000000);
+        return 0;
+    }
     const auto now = clock == CLOCK_REALTIME
         ? std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch())
         : std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch());
@@ -303,4 +342,140 @@ dlerror()
     if (!sHasError) return nullptr;
     sHasError = false;
     return sError.data();
+}
+
+//-----------------------------------------------------------------------------------------
+// unistd.h, sys/syscall.h and sys/ioctl.h
+
+int
+fsync(int fd)
+{
+    return _commit(fd);
+}
+
+long
+syscall(long number, ...)
+{
+    if (number == SYS_gettid) return static_cast<long>(GetCurrentThreadId());
+    errno = ENOSYS;
+    return -1;
+}
+
+int
+ioctl(int fd, unsigned long request, winsize* size)
+{
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    *size = {};
+    if (request != TIOCGWINSZ ||
+        !GetConsoleScreenBufferInfo(reinterpret_cast<HANDLE>(_get_osfhandle(fd)), &info)) {
+        errno = ENOTTY;
+        return -1;
+    }
+    size->ws_col = static_cast<unsigned short>(info.srWindow.Right - info.srWindow.Left + 1);
+    size->ws_row = static_cast<unsigned short>(info.srWindow.Bottom - info.srWindow.Top + 1);
+    return 0;
+}
+
+//-----------------------------------------------------------------------------------------
+// execinfo.h and glob.h
+
+namespace {
+
+// An array of strings in a single block of memory, as backtrace_symbols() returns.
+char**
+stringArray(const std::vector<std::string>& strings)
+{
+    size_t size = strings.size() * sizeof(char*);
+    for (const std::string& s : strings) size += s.size() + 1;
+    char** const result = static_cast<char**>(std::malloc(size ? size : 1));
+    if (!result) return nullptr;
+    char* text = reinterpret_cast<char*>(result + strings.size());
+    for (size_t i = 0; i < strings.size(); ++i) {
+        std::memcpy(text, strings[i].c_str(), strings[i].size() + 1);
+        result[i] = text;
+        text += strings[i].size() + 1;
+    }
+    return result;
+}
+
+} // namespace
+
+int
+backtrace(void** buffer, int size)
+{
+    return CaptureStackBackTrace(1, static_cast<DWORD>(size), buffer, nullptr);
+}
+
+char**
+backtrace_symbols(void* const* buffer, int size)
+{
+    // The module and the offset in it, which is all that is known without the debugging files.
+    std::vector<std::string> strings;
+    for (int i = 0; i < size; ++i) {
+        char name[MAX_PATH] = "?";
+        HMODULE module = nullptr;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               static_cast<const char*>(buffer[i]), &module)) {
+            GetModuleFileNameA(module, name, MAX_PATH);
+        }
+        const char* const base = std::strrchr(name, '\\');
+        char text[MAX_PATH + 32];
+        std::snprintf(text, sizeof(text), "%s(+0x%llx)", base ? base + 1 : name,
+                      static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(buffer[i]) -
+                                                      reinterpret_cast<uintptr_t>(module)));
+        strings.push_back(text);
+    }
+    return stringArray(strings);
+}
+
+int
+glob(const char* pattern, int, int (*)(const char*, int), glob_t* result)
+{
+    *result = {};
+    const std::string path = pattern;
+    const size_t slash = path.find_last_of("/\\");
+    const std::string directory = slash == std::string::npos ? "" : path.substr(0, slash + 1);
+
+    std::vector<std::string> paths;
+    WIN32_FIND_DATAA data;
+    const HANDLE find = FindFirstFileA(pattern, &data);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            const std::string name = data.cFileName;
+            if (name != "." && name != "..") paths.push_back(directory + name);
+        } while (FindNextFileA(find, &data));
+        FindClose(find);
+    }
+    if (paths.empty()) return GLOB_NOMATCH;
+
+    std::sort(paths.begin(), paths.end());
+    result->gl_pathv = stringArray(paths);
+    result->gl_pathc = paths.size();
+    return 0;
+}
+
+void
+globfree(glob_t* result)
+{
+    std::free(result->gl_pathv);
+    *result = {};
+}
+
+//------------------------------------------------------------------------------------------
+// sys/sendfile.h
+
+ssize_t
+sendfile(int outputFd, int inputFd, off_t* offset, size_t size)
+{
+    if (offset && _lseeki64(inputFd, *offset, SEEK_SET) == -1) return -1;
+    std::vector<char> buffer(std::min(size, size_t(1) << 20));
+    const int numRead = _read(inputFd, buffer.data(), static_cast<unsigned int>(buffer.size()));
+    if (numRead <= 0) return numRead;
+    for (int done = 0; done < numRead;) {
+        const int numWritten = _write(outputFd, buffer.data() + done, static_cast<unsigned int>(numRead - done));
+        if (numWritten < 0) return -1;
+        done += numWritten;
+    }
+    if (offset) *offset += numRead;
+    return numRead;
 }

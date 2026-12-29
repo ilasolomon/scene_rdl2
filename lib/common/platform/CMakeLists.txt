@@ -35,7 +35,7 @@ target_include_directories(${component}
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
         # Our headers include Windows versions of POSIX headers
-        $<INSTALL_INTERFACE:$<$<PLATFORM_ID:Windows>:include/${installIncludeDir}/windows>>
+        $<INSTALL_INTERFACE:$<$<PLATFORM_ID:Windows>:$<INSTALL_PREFIX>/include/${installIncludeDir}/windows>>
 )
 
 target_link_libraries(${component}

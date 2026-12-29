@@ -5,4 +5,5 @@
 
 #pragma once
 
+#include "../posix_types.h"
 #include "../sys/socket.h"

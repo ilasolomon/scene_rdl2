@@ -146,6 +146,10 @@ atomicStore128(volatile void* ptr, void* val)
 // (equivalent to __ATOMIC_SEQ_CST:Sequencial Consistency). There is no way to select other memory order.
 // 
 {
+#if defined(_MSC_VER)
+    __int64 expected[2] = {};
+    while (!atomicCmpxchg128(ptr, expected, val)) {} // updates `expected`
+#else
     volatile __int128* ptr128 = reinterpret_cast<volatile __int128*>(ptr);
     __int128* val128 = reinterpret_cast<__int128*>(val);
 
@@ -153,6 +157,7 @@ atomicStore128(volatile void* ptr, void* val)
     do {
         expected = *ptr128; // read current value (non atomic)
     } while (!atomicCmpxchg128(ptr128, &expected, val128));
+#endif
 }
 
 inline void
@@ -162,12 +167,16 @@ atomicLoad128(volatile void* ptr, void* dest)
 // (equivalent to __ATOMIC_SEQ_CST:Sequencial Consistency). There is no way to select other memory order.
 // 
 {
+#if defined(_MSC_VER)
+    atomicCmpxchg128(ptr, dest, dest); // updates `dest` if it differs
+#else
     volatile __int128* ptr128 = reinterpret_cast<volatile __int128*>(ptr);
     __int128* dest128 = reinterpret_cast<__int128*>(dest);
 
     do {
         *dest128 = *ptr128; // read current value (non atomic)
     } while (!atomicCmpxchg128(ptr128, dest128, dest128)); // We use same value for both expected and desired
+#endif
 }
 
 } // namespace util
