@@ -186,7 +186,7 @@ protected:
 
 //------------------------------------------------------------------------------------------
 
-class __attribute__((aligned(64))) RecTimeLog
+class alignas(64) RecTimeLog
 //
 // Simple logging for time value
 //

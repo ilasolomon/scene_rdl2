@@ -12,6 +12,10 @@
 
 #include <filesystem>
 
+#ifdef _WIN32
+#include <windows.h> // GetModuleFileNameA()
+#endif
+
 namespace scene_rdl2 {
 namespace rdl2 {
 
@@ -55,7 +59,7 @@ DsoFinder::guessDsoPath()
             path = std::filesystem::path(pathEnv.substr(counter, found - counter)).make_preferred();
             if (std::filesystem::exists(path)) {
                 for ( const auto & dirEntry : std::filesystem::directory_iterator(path)) {
-                    std::string file = dirEntry.path().stem().string();
+                    std::string file = dirEntry.path().filename().string();
                     if (file == sRaasRender) {
                         pathFound = true;
                         break;

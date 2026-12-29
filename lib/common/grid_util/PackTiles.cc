@@ -18,7 +18,12 @@
 #include <scene_rdl2/scene/rdl2/ValueContainerEnq.h>
 
 #include <iomanip>
+#if defined(_WIN32)
+#include "Sha1Util.h"
+#include <cstring>
+#else
 #include <openssl/sha.h>
+#endif
 
 //
 // DEBUG_MODE directive activates debug message.
@@ -66,6 +71,17 @@
 // Low precision encoding related directive. 
 // use sRGB conversion if LOWPRECISION_8BIT_GAMMA22 is commented out.
 #define LOWPRECISION_8BIT_GAMMA22 // lowprecision float to 8bit with gamma 2.2 conversion
+
+#if defined(_WIN32)
+namespace {
+void
+SHA1(const unsigned char* data, size_t size, unsigned char* result)
+{
+    const auto hash = scene_rdl2::grid_util::Sha1Util::hash(data, size);
+    std::memcpy(result, hash.data(), hash.size());
+}
+} // namespace
+#endif
 
 namespace scene_rdl2 {
 namespace grid_util {

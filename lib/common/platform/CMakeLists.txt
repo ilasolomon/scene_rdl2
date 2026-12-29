@@ -11,7 +11,8 @@ add_library(${PROJECT_NAME}::${component} ALIAS ${component})
 
 target_sources(${component}
     PRIVATE
-        Platform.cc)
+        Platform.cc
+        $<$<PLATFORM_ID:Windows>:windows/Posix.cc>)
 
 set_property(TARGET ${component}
     PROPERTY PUBLIC_HEADER
@@ -33,6 +34,8 @@ target_include_directories(${component}
     ${Log4cplus_INCLUDE_DIRS}
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
+        # Our headers include Windows versions of POSIX headers
+        $<INSTALL_INTERFACE:$<$<PLATFORM_ID:Windows>:include/${installIncludeDir}/windows>>
 )
 
 target_link_libraries(${component}
@@ -70,6 +73,13 @@ install(TARGETS ${component}
     PUBLIC_HEADER
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${installIncludeDir}
 )
+
+if(IsWindowsPlatform)
+    install(DIRECTORY windows
+        COMPONENT ${component}
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${installIncludeDir}
+        FILES_MATCHING PATTERN "*.h")
+endif()
 
 # # install the export set
 # install(

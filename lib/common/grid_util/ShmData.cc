@@ -151,6 +151,10 @@ crawlAllShm(const size_t minHeaderSize,
 // If an error occurs and errMsg is set, the error message will be written to it.
 //
 {
+#if defined(_WIN32)
+    if (errMsg) *errMsg = "Shared memory isn't available on Windows";
+    return false;
+#endif
     std::string permissionStr;
     if (permission >= 0) {
         permissionStr = scene_rdl2::str_util::intToOctal3DigitsStr(permission);

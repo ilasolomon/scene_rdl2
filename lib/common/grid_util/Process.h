@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include <scene_rdl2/common/platform/Platform.h> // pid_t on Windows
+
 #include <sys/types.h>
 
 namespace scene_rdl2 {

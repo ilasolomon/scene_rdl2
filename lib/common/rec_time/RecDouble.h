@@ -8,7 +8,7 @@
 namespace scene_rdl2 {
 namespace rec_time {
 
-class __attribute__((aligned(64))) RecDoubleLog
+class alignas(64) RecDoubleLog
 //
 // Simple logging for double value
 //

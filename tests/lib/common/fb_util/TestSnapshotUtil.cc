@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <functional>
 #include <iomanip>
+#include <numeric> // iota
 #include <vector>
 #include <stdlib.h> // posix_memalign
 
@@ -132,12 +133,12 @@ TestSnapshotUtil::testHeatMapWeight()
              return flag;
          });
 
-    free(dstV);
-    free(dstW);
-    free(srcV);
-    free(srcW);
-    free(tgtV);
-    free(tgtW);
+    scene_rdl2::util::alignedFree(dstV);
+    scene_rdl2::util::alignedFree(dstW);
+    scene_rdl2::util::alignedFree(srcV);
+    scene_rdl2::util::alignedFree(srcW);
+    scene_rdl2::util::alignedFree(tgtV);
+    scene_rdl2::util::alignedFree(tgtW);
 }
 
 void
@@ -222,9 +223,9 @@ TestSnapshotUtil::testWeight()
              return flag;
          });
 
-    free(dstW);
-    free(srcW);
-    free(tgtW);
+    scene_rdl2::util::alignedFree(dstW);
+    scene_rdl2::util::alignedFree(srcW);
+    scene_rdl2::util::alignedFree(tgtW);
 }
 
 void
@@ -320,9 +321,9 @@ TestSnapshotUtil::testWeightMask()
              return flag;
          });
 
-    free(dstW);
-    free(srcW);
-    free(tgtW);
+    scene_rdl2::util::alignedFree(dstW);
+    scene_rdl2::util::alignedFree(srcW);
+    scene_rdl2::util::alignedFree(tgtW);
 }
 
 void
@@ -560,12 +561,12 @@ TestSnapshotUtil::testFloatNWeight(const std::string& testName,
              return flag;
          });
 
-    free(dstV);
-    free(dstW);
-    free(srcV);
-    free(srcW);
-    free(tgtV);
-    free(tgtW);
+    scene_rdl2::util::alignedFree(dstV);
+    scene_rdl2::util::alignedFree(dstW);
+    scene_rdl2::util::alignedFree(srcV);
+    scene_rdl2::util::alignedFree(srcW);
+    scene_rdl2::util::alignedFree(tgtV);
+    scene_rdl2::util::alignedFree(tgtW);
 }
 
 void
@@ -671,12 +672,12 @@ TestSnapshotUtil::testFloatNNumSample(const int pixDim,
              return flag;
          });
 
-    free(dstV);
-    free(dstN);
-    free(srcV);
-    free(srcN);
-    free(tgtV);
-    free(tgtN);
+    scene_rdl2::util::alignedFree(dstV);
+    scene_rdl2::util::alignedFree(dstN);
+    scene_rdl2::util::alignedFree(srcV);
+    scene_rdl2::util::alignedFree(srcN);
+    scene_rdl2::util::alignedFree(tgtV);
+    scene_rdl2::util::alignedFree(tgtN);
 }
 
 template <typename T>

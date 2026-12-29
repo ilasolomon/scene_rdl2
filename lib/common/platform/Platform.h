@@ -11,6 +11,13 @@
 #include <memory>
 #include <stdexcept>
 
+#if defined(_WIN32)
+#include <malloc.h> // _aligned_malloc()
+#include "windows/builtins.h"
+#include "windows/posix_types.h"
+#include "Platform.hh" // Defines __WIN32__, which is used below
+#endif
+
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -162,6 +169,12 @@
 #define __thread               __declspec(thread)
 #define __aligned(...)           __declspec(align(__VA_ARGS__))
 //#define __FUNCTION__           __FUNCTION__
+// MoonRay: begin added *****
+#define finline                __forceinline
+#define __align(...)           __declspec(align(__VA_ARGS__))
+#define ALIGN(x)               __declspec(align(x))
+#define CACHE_ALIGN            __align(CACHE_LINE_SIZE)
+// MoonRay: end added *****
 #define debugbreak()           __debugbreak()
 
 #elif defined(__APPLE__)
@@ -324,7 +337,7 @@ void debugPrint(const char* name, const Car& car, const Cdr&... cdr)
 #define FORCE_LINK_THAT(unit) \
   extern bool unit##_force_link_me; bool unit##_force_link = unit##_force_link_me;
 
-#ifdef __APPLE__
+#if defined(__APPLE__) || defined(_WIN32)
   void fedisableexcept(unsigned int excepts);
   int feenableexcept(unsigned int excepts);
   int fegetexcept();
@@ -546,6 +559,11 @@ namespace util {
       // of two is a multiple of that number: 2*(2*2*2), 2*2*(2*2*2), ...
       MNRY_ASSERT(align >= sizeof(void*));
 
+#if defined(_WIN32)
+      void* memptr = _aligned_malloc(size, align);
+      MNRY_ASSERT(memptr, "Insufficient memory");
+      return memptr;
+#else
       void* memptr = nullptr;
 #if defined(DEBUG)
       const int error =
@@ -557,9 +575,14 @@ namespace util {
       MNRY_ASSERT(error == 0, "Some unexpected error");
 #endif
       return memptr;
+#endif
   }
 
+#if defined(_WIN32)
+  inline void alignedFree(const void* ptr)      { _aligned_free(const_cast<void *>(ptr)); }
+#else
   inline void alignedFree(const void* ptr)      { free(const_cast<void *>(ptr)); }
+#endif
 
 // MoonRay: end *****
 

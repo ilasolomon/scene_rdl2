@@ -56,7 +56,9 @@ if(LUA_FOUND AND NOT TARGET Lua::lua)
 endif()
 
 find_package(CppUnit REQUIRED)
-find_package(OpenSSL REQUIRED)
+if(NOT IsWindowsPlatform) # Windows has its own SHA-1
+    find_package(OpenSSL REQUIRED)
+endif()
 find_package(JsonCpp REQUIRED)
 find_package(Log4cplus REQUIRED)
 find_package(Python COMPONENTS Interpreter Development)
@@ -93,7 +95,30 @@ endif()
 
 # Create include/${PACKAGE_NAME} link in the build directory for generated headers.
 file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/include)
-file(CREATE_LINK ../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME} SYMBOLIC)
+if(IsWindowsPlatform)
+    # Symbolic links need extra rights on Windows, but directory junctions don't. Git checks out our own
+    # include/scene_rdl2 link as a text file, so that gets a junction too.
+    function(${PROJECT_NAME}_junction link target)
+        if(NOT EXISTS ${link})
+            file(MAKE_DIRECTORY ${target})
+            file(TO_NATIVE_PATH ${link} link)
+            file(TO_NATIVE_PATH ${target} target)
+            execute_process(COMMAND cmd /c mklink /J ${link} ${target} OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
+        endif()
+    endfunction()
+    # DLLs are found next to the programs which use them
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+    file(MAKE_DIRECTORY ${PROJECT_BINARY_DIR}/source_include)
+    cmake_language(CALL ${PROJECT_NAME}_junction ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME} ${PROJECT_BINARY_DIR}/lib)
+    cmake_language(CALL ${PROJECT_NAME}_junction ${PROJECT_BINARY_DIR}/source_include/${PACKAGE_NAME} ${PROJECT_SOURCE_DIR}/lib)
+    include_directories(
+        ${PROJECT_BINARY_DIR}/source_include
+        # Windows versions of the POSIX headers we use
+        ${PROJECT_SOURCE_DIR}/lib/common/platform/windows
+    )
+else()
+    file(CREATE_LINK ../lib ${PROJECT_BINARY_DIR}/include/${PACKAGE_NAME} SYMBOLIC)
+endif()
 
 include(${PROJECT_NAME}CompileDefinitions)
 include(${PROJECT_NAME}CompileFeatures)
@@ -106,7 +131,9 @@ include(SConscriptStub)
 # ================================================
 add_subdirectory(lib)
 add_subdirectory(cmd)
-add_subdirectory(mod)
+if(NOT IsWindowsPlatform) # \todo The Python module
+    add_subdirectory(mod)
+endif()
 if(GLD STREQUAL "$ENV{STUDIO}")
     add_subdirectory(bart_tools)
     if(CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME)

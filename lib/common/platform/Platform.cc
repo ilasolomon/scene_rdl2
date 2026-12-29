@@ -266,6 +266,60 @@ fegetexcept()
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////
+/// Windows : floating point exceptions
+////////////////////////////////////////////////////////////////////////////////
+
+#ifdef _WIN32
+
+#include <cfenv>
+#include <cfloat>
+
+namespace {
+
+constexpr struct { unsigned int fe, em; } sFloatExceptions[] = {
+    { FE_INVALID, _EM_INVALID }, { FE_DIVBYZERO, _EM_ZERODIVIDE }, { FE_OVERFLOW, _EM_OVERFLOW },
+    { FE_UNDERFLOW, _EM_UNDERFLOW }, { FE_INEXACT, _EM_INEXACT }
+};
+
+unsigned int
+toControlMask(unsigned int excepts)
+{
+    unsigned int result = 0;
+    for (const auto& e : sFloatExceptions) if (excepts & e.fe) result |= e.em;
+    return result;
+}
+
+} // namespace
+
+int
+fegetexcept()
+{
+    unsigned int control;
+    _controlfp_s(&control, 0, 0);
+    int result = 0;
+    for (const auto& e : sFloatExceptions) if (!(control & e.em)) result |= e.fe; // a set bit masks the exception
+    return result;
+}
+
+int
+feenableexcept(unsigned int excepts)
+{
+    const int previous = fegetexcept();
+    unsigned int control;
+    return _controlfp_s(&control, 0, toControlMask(excepts)) == 0 ? previous : -1;
+}
+
+void
+fedisableexcept(unsigned int excepts)
+{
+    const unsigned int mask = toControlMask(excepts);
+    unsigned int control;
+    _controlfp_s(&control, mask, mask);
+}
+
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
 /// All Platforms
 ////////////////////////////////////////////////////////////////////////////////
 

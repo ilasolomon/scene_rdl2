@@ -116,7 +116,9 @@ target_link_libraries(${component}
         ${PROJECT_NAME}::common_rec_time
 	${PROJECT_NAME}::render_cache
         ${PROJECT_NAME}::scene_rdl2
-        OpenSSL::SSL
+        $<$<NOT:$<PLATFORM_ID:Windows>>:OpenSSL::SSL>
+        $<$<PLATFORM_ID:Windows>:bcrypt>
+        $<$<PLATFORM_ID:Windows>:ws2_32>
         TBB::tbb
 )
 

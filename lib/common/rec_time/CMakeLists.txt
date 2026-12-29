@@ -30,6 +30,11 @@ target_include_directories(${component}
 )
 
 # If at Dreamworks add a SConscript stub file so others can use this library.
+if(IsWindowsPlatform)
+    # For gethostname() etc
+    target_link_libraries(${component} PUBLIC ${PROJECT_NAME}::common_platform)
+endif()
+
 SConscript_Stub(${component})
 
 # Set standard compile/link options

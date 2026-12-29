@@ -50,7 +50,7 @@ SceneRdl2_link_options(${component})
 # Disable auto_ptr deprecated warning from old log4cplus
 target_compile_options(${component}
     PRIVATE
-        -Wno-deprecated-declarations
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wno-deprecated-declarations>
     )
 
 # -------------------------------------

@@ -13,6 +13,12 @@
 
 #include <string>
 
+#if defined(_WIN32)
+#define SEARCH_PATH(a, b, c) a ";" b ";" c
+#else
+#define SEARCH_PATH(a, b, c) a ":" b ":" c
+#endif
+
 namespace scene_rdl2 {
 namespace rdl2 {
 namespace unittest {
@@ -65,9 +71,9 @@ void
 TestDso::testFindDso()
 {
     // Location of the correct path shouldn't matter.
-    CPPUNIT_ASSERT(util::findFile("ExampleObject.so", "..:.:ref") == "./ExampleObject.so");
-    CPPUNIT_ASSERT(util::findFile("ExampleObject.so", ".:..:ref") == "./ExampleObject.so");
-    CPPUNIT_ASSERT(util::findFile("ExampleObject.so", "ref:..:.") == "./ExampleObject.so");
+    CPPUNIT_ASSERT(util::findFile("ExampleObject.so", SEARCH_PATH("..", ".", "ref")) == "./ExampleObject.so");
+    CPPUNIT_ASSERT(util::findFile("ExampleObject.so", SEARCH_PATH(".", "..", "ref")) == "./ExampleObject.so");
+    CPPUNIT_ASSERT(util::findFile("ExampleObject.so", SEARCH_PATH("ref", "..", ".")) == "./ExampleObject.so");
 
     // Single directory search paths should work.
     CPPUNIT_ASSERT(util::findFile("ExampleObject.so", ".") == "./ExampleObject.so");

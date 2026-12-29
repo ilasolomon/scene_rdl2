@@ -71,6 +71,7 @@ testCpuIdDefMain(const std::string& defStr,
     return returnFlag;
 }
 
+#if !defined(_WIN32)
 int
 runCommand(const std::string& command)
 {
@@ -88,6 +89,7 @@ runCommand(const std::string& command)
     pclose(fp);
     return std::stoi(str);
 }
+#endif
 
 bool
 testShowCpuIdTblMain(const scene_rdl2::grid_util::CpuSocketUtil::CpuIdTbl& cpuIdTbl,
@@ -233,7 +235,7 @@ TestCpuSocketUtil::testSetupCpuInfo()
 {
     TIME_START;
 
-#ifdef PLATFORM_APPLE
+#if defined(PLATFORM_APPLE) || defined(_WIN32)
     const int totalSockets = 1; // All the Apple Silicon Macs only have a single socket 
     const int totalCores = std::thread::hardware_concurrency();
 #else // !PLATFORM_APPLE
@@ -242,7 +244,7 @@ TestCpuSocketUtil::testSetupCpuInfo()
 #endif // end of !PLATFORM_APPLE
 
     std::vector<int> totalCoresOnEachSocket(totalSockets);
-#ifdef PLATFORM_APPLE
+#if defined(PLATFORM_APPLE) || defined(_WIN32)
     totalCoresOnEachSocket[0] = totalCores;
 #else // !PLATFORM_APPLE
     for (int socketId = 0; socketId < totalSockets; ++socketId) {

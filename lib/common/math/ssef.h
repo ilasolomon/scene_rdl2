@@ -395,7 +395,7 @@ __forceinline const ssef select(const int mask, const ssef& t, const ssef& f) {
     return shuffle<1,2,0,3>(msub(a0,b0,a1*b1));
   }
 
-#if defined (__INTEL_COMPILER)
+#if defined (__INTEL_COMPILER) || defined(_MSC_VER)
   __forceinline
   ssef atan( const ssef& a)
   {

@@ -41,6 +41,12 @@ namespace util {
 
 namespace {
 
+#if defined(_WIN32)
+constexpr char sSearchPathSeparator = ';'; // Paths start with "C:"
+#else
+constexpr char sSearchPathSeparator = ':';
+#endif
+
 struct FreeDeleter
 {
     void operator()(void* ptr) { free(ptr); }
@@ -98,7 +104,11 @@ writeTest(const std::string& filePath, bool createDirectories)
     }
 
     // Try to create the file.
+#if defined(_WIN32)
+    int fd = _creat(filePath.c_str(), _S_IREAD | _S_IWRITE);
+#else
     int fd = creat(filePath.c_str(), 0666);
+#endif
     if (fd != -1) {
         // Success. Close and remove it.
         close(fd);
@@ -113,7 +123,11 @@ writeTest(const std::string& filePath, bool createDirectories)
     }
 
     for (std::size_t separatorPos = 0; separatorPos != std::string::npos;
+#if defined(_WIN32)
+            separatorPos = filePath.find_first_of("/\\", separatorPos + 1)) {
+#else
             separatorPos = filePath.find('/', separatorPos + 1)) {
+#endif
         auto leadingPath(filePath.substr(0, separatorPos));
         if (!leadingPath.empty() && access(leadingPath.c_str(), F_OK) != 0) {
             // If the problem isn't ENOENT, there's nothing we can do.
@@ -122,7 +136,11 @@ writeTest(const std::string& filePath, bool createDirectories)
             }
 
             // Does not exist, try to create directory.
+#if defined(_WIN32)
+            if (_mkdir(leadingPath.c_str()) != 0) {
+#else
             if (mkdir(leadingPath.c_str(), 0777) != 0) {
+#endif
                 return false;
             }
         }
@@ -141,7 +159,7 @@ findFile(const std::string& name, const std::string& searchPath)
     std::string remaining = searchPath;
     while (!remaining.empty()) {
         // Grab the next path entry.
-        std::size_t colonPos = remaining.find_first_of(':');
+        std::size_t colonPos = remaining.find_first_of(sSearchPathSeparator);
         std::string directory = remaining.substr(0, colonPos);
 
         // Concatenate it with the filename and check for existence.
@@ -251,6 +269,9 @@ currentWorkingDirectory()
     #endif
     std::string path(cwd);
     free(cwd);
+#if defined(_WIN32)
+    std::replace(path.begin(), path.end(), '\\', '/');
+#endif
     return path;
 }
 
@@ -300,6 +321,7 @@ createDirectories(const std::string& path)
     while ((pos = path.find_first_of("/\\", pos + 1)) != std::string::npos) {
         std::string dir = path.substr(0, pos);
         #if defined(_WIN32)
+            if (dir.back() == ':') continue; // drive
             if (_mkdir(dir.c_str()) != 0 && errno != EEXIST) {
         #else
             if (mkdir(dir.c_str(), 0777) != 0 && errno != EEXIST) {

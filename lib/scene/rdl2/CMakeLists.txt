@@ -21,7 +21,8 @@ set(luacSources
 set(luaSources
     ${CMAKE_CURRENT_SOURCE_DIR}/rdlalib/bin2cc.lua)
 add_custom_command(
-    COMMAND ${LUA_BIN_LUAC} -o - ${luacSources} | ${LUA_BIN_LUA} ${luaSources} > rdlalib.cc
+    COMMAND ${LUA_BIN_LUAC} -o rdlalib.luac ${luacSources}
+    COMMAND ${LUA_BIN_LUA} ${luaSources} rdlalib.luac > rdlalib.cc
     DEPENDS ${luacSources} ${luaSources}
     OUTPUT rdlalib.cc
     COMMENT "Generates rdlalib.cc from lua souce")
@@ -40,6 +41,7 @@ add_custom_target(rdlalib DEPENDS rdlalib.cc)
 set(installIncludeDir ${PACKAGE_NAME}/scene/rdl2)
 
 add_library(scene_rdl2_tmp SHARED "")
+set_target_properties(scene_rdl2_tmp PROPERTIES DEFINE_SYMBOL scene_rdl2_EXPORTS) # See RDL2_API
 
 set_property(TARGET scene_rdl2_tmp
     PROPERTY OUTPUT_NAME scene_rdl2)
@@ -185,10 +187,12 @@ SceneRdl2_cxx_compile_features(scene_rdl2_tmp)
 SceneRdl2_cxx_compile_options(scene_rdl2_tmp)
 SceneRdl2_link_options(scene_rdl2_tmp)
 
-target_compile_definitions(scene_rdl2_tmp
-    PUBLIC
-        __cdecl=                                # Used in Types.h
-)
+if(NOT IsWindowsPlatform)
+    target_compile_definitions(scene_rdl2_tmp
+        PUBLIC
+            __cdecl=                            # Used in Types.h
+    )
+endif()
 # =============================================================
 
 
@@ -222,7 +226,9 @@ SceneRdl2_link_options(rdl2_ispc_util)
 # flags (kept via SceneRdl2_link_options above), since it links against
 # scene_rdl2_tmp, which is compiled with sanitizer instrumentation and
 # needs the sanitizer runtime to resolve its __asan_*/__ubsan_* references.
-target_compile_options(rdl2_ispc_util PRIVATE -fno-sanitize=all)
+if(NOT IsWindowsPlatform)
+    target_compile_options(rdl2_ispc_util PRIVATE -fno-sanitize=all)
+endif()
 
 # =============================================================
 
@@ -275,8 +281,12 @@ add_custom_target(coredata_files ALL DEPENDS ${class_outputs})
 # ( in the 'lib' dir is a symlink scene_rdl2 -> . )
 # ... so consumers can include <scene_rdl2/scene/rdl2/rdl2.isph> at build
 # time. TODO: This is pretty awful, consider other solutions.
-add_custom_target(scene_rdl2_symlink ALL
-    COMMAND ${CMAKE_COMMAND} -E create_symlink . ${CMAKE_CURRENT_BINARY_DIR}/../../scene_rdl2)
+if(IsWindowsPlatform)
+    add_custom_target(scene_rdl2_symlink) # The top-level CMakeLists.txt makes a junction for this
+else()
+    add_custom_target(scene_rdl2_symlink ALL
+        COMMAND ${CMAKE_COMMAND} -E create_symlink . ${CMAKE_CURRENT_BINARY_DIR}/../../scene_rdl2)
+endif()
 
 
 # =============================================================

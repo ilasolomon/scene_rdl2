@@ -207,16 +207,22 @@ TestFiles::testFindFile()
     ofs1 << "content";
     ofs1.close();
 
+#if defined(_WIN32)
+    const std::string separator = ";";
+#else
+    const std::string separator = ":";
+#endif
+
     // Test finding file in search path
     {
-        std::string searchPath = dir1 + ":" + dir2 + ":" + dir3;
+        std::string searchPath = dir1 + separator + dir2 + separator + dir3;
         std::string result = findFile("test.txt", searchPath);
         CPPUNIT_ASSERT_EQUAL(file1, result);
     }
 
     // Test file not found
     {
-        std::string searchPath = dir1 + ":" + dir3;
+        std::string searchPath = dir1 + separator + dir3;
         std::string result = findFile("test.txt", searchPath);
         CPPUNIT_ASSERT_EQUAL(std::string(""), result);
     }
@@ -291,6 +297,13 @@ TestFiles::testIsAbsolute()
     CPPUNIT_ASSERT(isAbsolute("/usr/bin"));
     CPPUNIT_ASSERT(isAbsolute("/home/user/file.txt"));
 
+#if defined(_WIN32)
+    CPPUNIT_ASSERT(isAbsolute("C:/Users/file.txt"));
+    CPPUNIT_ASSERT(isAbsolute("C:\\Users\\file.txt"));
+    CPPUNIT_ASSERT(isAbsolute("\\\\server\\share\\file.txt"));
+    CPPUNIT_ASSERT(!isAbsolute("C:file.txt"));
+#endif
+
     // Test relative paths
     CPPUNIT_ASSERT(!isAbsolute("relative/path"));
     CPPUNIT_ASSERT(!isAbsolute("file.txt"));
@@ -353,7 +366,7 @@ TestFiles::testCurrentWorkingDirectory()
     std::error_code ec;
     auto fsCwd = std::filesystem::current_path(ec);
     CPPUNIT_ASSERT(!ec);
-    CPPUNIT_ASSERT_EQUAL(fsCwd.string(), cwd);
+    CPPUNIT_ASSERT_EQUAL(fsCwd.generic_string(), cwd);
 
     TIME_END;
 }

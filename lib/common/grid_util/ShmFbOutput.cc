@@ -126,7 +126,7 @@ ShmFbOutput::verifyTestResult(const unsigned width,
                               const std::vector<float>& targetData) const
 {
     const float* tPtr = static_cast<const float*>(targetData.data());
-    float t[inChanTotal];
+    std::vector<float> t(inChanTotal);
     auto getTargetPix = [&](const unsigned x, const unsigned y, float t[]) {
         unsigned slOffsetPix = ((inTop2BottomFlag) ? height - y - 1 : y) * width;
         unsigned pixOffset = (slOffsetPix + x) * inChanTotal;
@@ -143,16 +143,16 @@ ShmFbOutput::verifyTestResult(const unsigned width,
     };
 
     std::shared_ptr<ShmFb> fb = mShmFbManager->getFb();
-    float f[outChanTotal];
+    std::vector<float> f(outChanTotal);
 
     const unsigned compareChanTotal = (inChanTotal < outChanTotal) ? inChanTotal : outChanTotal;
     unsigned errorOutput = 0;
     const unsigned errorOutputMax = 32;
     for (unsigned y = 0; y < height; ++y) {
         for (unsigned x = 0; x < width; ++x) {
-            fb->getPixF32(x, y, f);
-            getTargetPix(x, y, t);
-            if (!verifyPixVal(f, t, compareChanTotal)) {
+            fb->getPixF32(x, y, f.data());
+            getTargetPix(x, y, t.data());
+            if (!verifyPixVal(f.data(), t.data(), compareChanTotal)) {
                 if (errorOutput < errorOutputMax) {
                     std::ostringstream ostr;
                     ostr << "VERIFY-ERROR : verifyTestResult() :"

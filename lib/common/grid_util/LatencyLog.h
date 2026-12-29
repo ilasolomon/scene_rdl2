@@ -402,7 +402,7 @@ LatencyLog::decode(VContainerDeq &vContainerDeq)
     vContainerDeq.deqMask64(mDataSize);
     vContainerDeq.deqMask64(mTimeBase);
 
-    long total;
+    int64_t total;
     vContainerDeq.deqLong(total);
     mLog.resize(total);
     for (size_t id = 0; id < static_cast<size_t>(total); ++id) {

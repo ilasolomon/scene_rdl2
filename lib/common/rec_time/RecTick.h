@@ -34,6 +34,11 @@ RecTick::start()
 #if defined(__aarch64__)  // TODO: actually check this
     asm volatile("mrs %0, cntvct_el0" : "=r"(mStartTick));
 
+#elif defined(_MSC_VER)
+    int info[4];
+    __cpuid(info, 0); // waits for earlier instructions
+    mStartTick = __rdtsc();
+
 #else
 
     uint32_t high, low;
@@ -55,6 +60,12 @@ RecTick::end()
 #if defined(__aarch64__)  // TODO: actually check this
     asm volatile("mrs %0, cntvct_el0" : "=r"(mEndTick));
 
+#elif defined(_MSC_VER)
+    unsigned int cpu;
+    mEndTick = __rdtscp(&cpu);
+    int info[4];
+    __cpuid(info, 0); // holds back later instructions
+
 #else
 
     uint32_t high, low;
@@ -74,7 +85,7 @@ RecTick::end()
 
 //------------------------------------------------------------------------------
 
-class __attribute__((aligned(64))) RecTickLog
+class alignas(64) RecTickLog
 //
 // Simple logging for tick value
 //

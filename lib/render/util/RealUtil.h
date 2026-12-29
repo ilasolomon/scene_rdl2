@@ -5,6 +5,7 @@
 //
 #pragma once
 
+#include <cstdint>
 #include <iostream> // debug
 #include <iomanip>
 #include <sstream>
@@ -135,22 +136,22 @@ floatDump(const float &v)
 //------------------------------------------------------------------------------------------
 
 inline
-unsigned long
+uint64_t
 compareMaskGen64(unsigned int maskBitSize)
 //
 // This function generate bitmask for doubleToleranceEqual()¡Çs 3rd argument
 //
 {
-    unsigned long mask = 0x0;
+    uint64_t mask = 0x0;
     for (unsigned int i = 0; i < ((maskBitSize > 64) ? 64 : maskBitSize); ++i) {
-        mask |= ((unsigned long)(0x1) << i);
+        mask |= ((uint64_t)(0x1) << i);
     }
     return mask;
 }
 
 inline
 bool
-doubleToleranceEqual(const double &a, const double &b, const unsigned long compareMask64)
+doubleToleranceEqual(const double &a, const double &b, const uint64_t compareMask64)
 //
 // Tolerance equal compare operation for double value
 // Compare the bit-wise difference of IEEE 64bit double format.
@@ -160,14 +161,14 @@ doubleToleranceEqual(const double &a, const double &b, const unsigned long compa
 {
     union {
         double d;
-        unsigned long ul;
+        uint64_t ul;
     } uniA, uniB;
-    uniA.d = a; unsigned long al = uniA.ul;
-    uniB.d = b; unsigned long bl = uniB.ul;
+    uniA.d = a; uint64_t al = uniA.ul;
+    uniB.d = b; uint64_t bl = uniB.ul;
     if (al < bl) {
-        return compareMask64 >= (unsigned long)(bl - al);
+        return compareMask64 >= (uint64_t)(bl - al);
     } else {
-        return compareMask64 >= (unsigned long)(al - bl);
+        return compareMask64 >= (uint64_t)(al - bl);
     }
 }
 
@@ -180,7 +181,7 @@ doubleDump(const double &v)
 {
     union {
         double d;
-        unsigned long ul;
+        uint64_t ul;
     } uni;
 
     auto showAsHex = [&](const double &v) -> std::string {
@@ -194,7 +195,7 @@ doubleDump(const double &v)
         uni.d = v;
         std::ostringstream ostr;
         for (int i = 63; i >= 0; --i) {
-            ostr << ((unsigned long)(uni.ul >> i) & 0x1);
+            ostr << ((uint64_t)(uni.ul >> i) & 0x1);
             if (i == 16) ostr << ' ';
             else if (i != 0 && i % 4 == 0) ostr << '-';
         }

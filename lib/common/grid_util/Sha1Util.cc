@@ -5,8 +5,13 @@
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
+#if defined(_WIN32)
+#include <windows.h>
+#include <bcrypt.h>
+#else
 #include <openssl/evp.h>
 #include <openssl/sha.h>
+#endif
 
 namespace scene_rdl2 {
 namespace grid_util {
@@ -16,7 +21,14 @@ Sha1Util::Hash
 Sha1Util::hash(const void *inAddr, const size_t inSize)
 {
     Hash hash;
+#if defined(_WIN32)
+    Sha1Gen gen;
+    gen.init();
+    gen.updateByteData(inAddr, inSize);
+    hash = gen.finalize();
+#else
     SHA1(static_cast<const unsigned char *>(inAddr), inSize, hash.data());
+#endif
     return hash;
 }
 
@@ -33,6 +45,70 @@ Sha1Util::show(const Hash hash)
 }
 
 //-----------------------------------------------------------------------------------------
+
+#if defined(_WIN32)
+
+class Sha1Gen::Impl
+//
+// Uses Windows' own SHA-1
+//
+{
+public:
+    using Hash = Sha1Util::Hash;
+
+    ~Impl()
+    {
+        if (mHash) BCryptDestroyHash(mHash);
+    }
+
+    bool isError() const { return mInternalError; }
+
+    bool init()
+    {
+        if (mHash) BCryptDestroyHash(mHash);
+        mHash = nullptr;
+        mInternalError = BCryptCreateHash(BCRYPT_SHA1_ALG_HANDLE, &mHash, nullptr, 0, nullptr, 0, 0) != 0;
+        return !mInternalError;
+    }
+
+    bool updateByteData(const void* data, size_t size)
+    {
+        if (mInternalError) return true; // skip operation and return true
+
+        auto ptr = static_cast<unsigned char*>(const_cast<void*>(data));
+        while (size) {
+            const ULONG chunk = static_cast<ULONG>(std::min<size_t>(size, 1u << 30));
+            if (BCryptHashData(mHash, ptr, chunk, 0) != 0) {
+                mInternalError = true;
+                return false;
+            }
+            ptr += chunk;
+            size -= chunk;
+        }
+        return true;
+    }
+
+    Hash finalize()
+    //
+    // Might throw std::string if error
+    //
+    {
+        if (mInternalError) {
+            throw(std::string("Sha1Gen::Impl::finalize() encountered internal error"));
+        }
+        Hash hash;
+        if (BCryptFinishHash(mHash, hash.data(), static_cast<ULONG>(hash.size()), 0) != 0) {
+            throw(std::string("Sha1Gen::Impl::finalize() BCryptFinishHash() failed"));
+        }
+        return hash;
+    }
+
+private:
+    bool mInternalError {false};
+    BCRYPT_HASH_HANDLE mHash {nullptr};
+};
+
+#else // !_WIN32
 
 class Sha1Gen::Impl
 //
@@ -119,6 +195,8 @@ private:
     bool mInternalError {false};
     EVP_MD_CTX* mCtx {nullptr};
 };
+
+#endif // !_WIN32
 
 Sha1Gen::Sha1Gen() 
 //

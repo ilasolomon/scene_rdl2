@@ -7,6 +7,13 @@
 #include <sstream>
 #include <string.h>
 
+#if defined(_WIN32)
+#include <cstdio>
+#include <string>
+#define popen _popen
+#define pclose _pclose
+#endif
+
 namespace scene_rdl2 {
 namespace grid_util {
 
@@ -35,6 +42,18 @@ execCommand(const std::string& cmd,
         return false;
     }
 
+#if defined(_WIN32) // no getline()
+    std::string line;
+    int c;
+    do {
+        c = fgetc(fp);
+        if (c != EOF) line += static_cast<char>(c);
+        if ((c == '\n' || c == EOF) && !line.empty()) {
+            if (!isBlankLine(line.c_str())) outVecStr.push_back(line);
+            line.clear();
+        }
+    } while (c != EOF);
+#else
     char* lineBuff {nullptr}; // automatically allocated by getline()
     size_t lineLen {0};
     while (getline(&lineBuff, &lineLen, fp) != -1) {
@@ -42,6 +61,7 @@ execCommand(const std::string& cmd,
         outVecStr.emplace_back(lineBuff);
     }
     free(lineBuff); // must free after used
+#endif
     pclose(fp);
 
     return true;

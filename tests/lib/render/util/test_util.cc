@@ -20,6 +20,7 @@
 #include <tuple>
 #include <type_traits>
 #include <typeinfo>
+#include <unistd.h> // setenv() on Windows
 #include <vector>
 
 using namespace scene_rdl2::util;
@@ -180,7 +181,7 @@ void TestCommonUtil::testAlloc()
 
     using namespace scene_rdl2::alloc;
 
-    struct __attribute__ ((aligned(64))) S
+    struct alignas(64) S
     {
         char c;
     };
@@ -908,7 +909,7 @@ void TestCommonUtil::testSManip()
 
     // Just make sure this compiles.
     int x = 42;
-    const auto m __attribute__((unused)) = mymanip(x, 3.14, MoveOnly(82));
+    [[maybe_unused]] const auto m = mymanip(x, 3.14, MoveOnly(82));
 
     TIME_END;
 }

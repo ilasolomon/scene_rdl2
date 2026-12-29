@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
+
 //
 // Some OS versions, do not support 128-bit atomic lock-free operations
 // and the following assert fails:
@@ -61,6 +65,16 @@ atomicCmpxchg128(volatile void* ptr, void* expected, void* desired)
     }
 
     return success;
+}
+
+#elif defined(_MSC_VER)
+
+inline bool
+atomicCmpxchg128(volatile void* ptr, void* expected, void* desired)
+{
+    const auto* const d = reinterpret_cast<const __int64*>(desired);
+    return _InterlockedCompareExchange128(reinterpret_cast<volatile __int64*>(ptr), d[1], d[0],
+                                          reinterpret_cast<__int64*>(expected)) != 0;
 }
 
 #else // else of PLATFORM_APPLE

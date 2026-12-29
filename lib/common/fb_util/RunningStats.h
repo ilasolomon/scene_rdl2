@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <scene_rdl2/common/math/Math.h>
 
 namespace scene_rdl2 {
@@ -35,7 +36,7 @@ public:
     RunningStats();
     void clear();
     void push(data_type x);
-    unsigned long numDataValues() const noexcept;
+    uint64_t numDataValues() const noexcept;
     data_type mean() const;
     data_type variance() const;
     data_type standardDeviation() const;
@@ -47,7 +48,7 @@ public:
     friend RunningStats<U> operator+(const RunningStats<U>& a, const RunningStats<U>& b);
 
 private:
-    unsigned long n;
+    uint64_t n;
     data_type M1, M2, M3, M4;
 };
 
@@ -63,7 +64,7 @@ public:
 
     void clear();
     void push(T x);
-    unsigned long numDataValues() const noexcept;
+    uint64_t numDataValues() const noexcept;
     T mean() const;
     T variance() const;
     T standardDeviation() const;
@@ -139,7 +140,7 @@ void RunningStats<T>::clear()
 template <typename T>
 void RunningStats<T>::push(data_type x)
 {
-    const unsigned long n1 = n;
+    const uint64_t n1 = n;
     ++n;
     const data_type delta = x - M1;
     const data_type delta_n = delta / n;
@@ -152,7 +153,7 @@ void RunningStats<T>::push(data_type x)
 }
 
 template <typename T>
-unsigned long RunningStats<T>::numDataValues() const noexcept
+uint64_t RunningStats<T>::numDataValues() const noexcept
 {
     return n;
 }
@@ -261,7 +262,7 @@ void RunningStatsLightWeight<T>::push(T x)
 }
 
 template <typename T>
-unsigned long RunningStatsLightWeight<T>::numDataValues() const noexcept
+uint64_t RunningStatsLightWeight<T>::numDataValues() const noexcept
 {
     return n;
 }

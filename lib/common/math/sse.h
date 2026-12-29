@@ -30,7 +30,13 @@
 namespace simd
 // Intel: namespace embree
 {
+#if !defined(_WIN32)
   extern const __m128 _mm_lookupmask_ps[16];
+#elif defined(common_math_EXPORTS)
+  extern __declspec(dllexport) const __m128 _mm_lookupmask_ps[16];
+#else
+  extern __declspec(dllimport) const __m128 _mm_lookupmask_ps[16];
+#endif
 
   struct sseb;
   struct ssei;

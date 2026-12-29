@@ -218,7 +218,7 @@ TestAscii::testRoundtrip()
     metadata->beginUpdate();
     metadata->set(names, {"blah", "foo"});
     metadata->set(types, {"int", "string"});
-    metadata->set(values, {"2", "abcd"});
+    metadata->set(values, {"C:\\renders\\\"a\"\n", "abcd"}); // needs escaping
     metadata->endUpdate();
 
     // Write it out.

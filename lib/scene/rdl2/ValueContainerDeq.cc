@@ -3,6 +3,7 @@
 
 //
 //
+#include <cstdint>
 #include "ValueContainerDeq.h"
 
 namespace scene_rdl2 {

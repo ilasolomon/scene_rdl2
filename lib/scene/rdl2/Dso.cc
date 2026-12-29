@@ -115,6 +115,14 @@ Dso::Dso(const std::string& className, const std::string& searchPath, bool proxy
 
 Dso::~Dso()
 {
+#if defined(_WIN32)
+    // Windows keeps the type information of a thrown exception in the DSO which threw it. The DSO has to stay loaded
+    // if it is being destroyed because of an exception, otherwise nothing can catch that exception.
+    if (std::uncaught_exceptions() > 0) {
+        return;
+    }
+#endif
+
     if (mHandle) {
         dlclose(mHandle);
     }

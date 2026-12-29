@@ -437,7 +437,7 @@ namespace simd
   }
 
 // MoonRay: added atan()/atan2() functions
-#if defined (__INTEL_COMPILER)
+#if defined (__INTEL_COMPILER) || defined(_MSC_VER)
   __forceinline
   avxf atan( const avxf& a)
   {
@@ -449,7 +449,7 @@ namespace simd
   {
     return _mm256_atan2_ps(a.m256, b.m256);
   }
-#elif not defined (__INTEL_COMPILER)
+#else
 
   // Atan() + Atan2() AVX Intrinsic Emulator
   // Intel provides an atan and atan2 intrinsic in their short vector math library.

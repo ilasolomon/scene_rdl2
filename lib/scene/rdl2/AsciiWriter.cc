@@ -79,7 +79,20 @@ doubleToString(Double d)
 std::string
 stringToString(String s)
 {
-    return util::buildString('"', s, '"');
+    // Escape what Lua would otherwise change or refuse when the file is read back, e.g. Windows file paths
+    std::string result = "\"";
+    for (const char c : s) {
+        switch (c) {
+        case '\\': result += "\\\\"; break;
+        case '"': result += "\\\""; break;
+        case '\n': result += "\\n"; break;
+        case '\r': result += "\\r"; break;
+        case '\0': result += "\\000"; break;
+        default: result += c;
+        }
+    }
+    result += '"';
+    return result;
 }
 
 std::string
@@ -436,8 +449,8 @@ AsciiWriter::sceneObjectRef(const SceneObject* so) const
 
     // TODO: cache these strings so we don't build them all the time? look
     //       them up in an identifier table?
-    return util::buildString(so->getSceneClass().getName(), "(\"",
-            so->getName(), "\")");
+    return util::buildString(so->getSceneClass().getName(), '(',
+            stringToString(so->getName()), ')');
 }
 
 std::string
@@ -678,8 +691,8 @@ AsciiWriter::writeTraceSet(std::ostream& out, const TraceSet* traceSet) const
     // Write out each assignment in the trace set.
     for (std::size_t i = 0; i < order.size(); ++i) {
         std::size_t index = order[i];
-        out << mIndent << '{' << sceneObjectRef(geometries[index]) << ", \"" <<
-                parts[index] << "\"},\n";
+        out << mIndent << '{' << sceneObjectRef(geometries[index]) << ", " <<
+                stringToString(parts[index]) << "},\n";
     }
 }
 
@@ -702,8 +715,8 @@ AsciiWriter::writeLayer(std::ostream& out, const Layer* layer) const
     // Write out each assignment in the layer.
     for (std::size_t i = 0; i < order.size(); ++i) {
         std::size_t index = order[i];
-        out << mIndent << '{' << sceneObjectRef(geometries[index]) << ", \"" <<
-                parts[index] << "\", " <<
+        out << mIndent << '{' << sceneObjectRef(geometries[index]) << ", " <<
+                stringToString(parts[index]) << ", " <<
                 sceneObjectRef(surfaceShaders[index]) << ", " <<
                 sceneObjectRef(lightSets[index]) << ", " <<
                 sceneObjectRef(displacements[index]) << ", " <<
@@ -731,9 +744,9 @@ AsciiWriter::writeMetadata(std::ostream& out, const Metadata* metadata) const
     // Write out data elements.
     for (std::size_t i = 0; i < order.size(); ++i) {
         std::size_t index = order[i];
-        out << mIndent << "{\"" << names[index] << "\", \"" <<
-                types[index] << "\", \"" <<
-                values[index] << "\"},\n";
+        out << mIndent << "{" << stringToString(names[index]) << ", " <<
+                stringToString(types[index]) << ", " <<
+                stringToString(values[index]) << "},\n";
     }
 }
 

@@ -11,17 +11,25 @@
 #include <fstream>
 #include <iostream> // debug
 #include <sys/mman.h> // mmap, munmap
-#include <sys/syscall.h> // __MR_mbind
 #include <unistd.h> // syscall(), sysconf()
 
+#if defined(PLATFORM_APPLE) || defined(_WIN32)
+// We treat these as having a single NUMA-node.
+#define SINGLE_NUMA_NODE
+#endif
+
 #ifdef PLATFORM_APPLE
-#include <errno.h>
 #include <sys/sysctl.h>
+#endif
+
+#ifdef SINGLE_NUMA_NODE
+#include <errno.h>
 #include <thread>
-#else // !PLATFORM_APPLE
+#else // !SINGLE_NUMA_NODE
 #include <climits> // CHAR_BIT
+#include <sys/syscall.h> // __MR_mbind
 #include <linux/mempolicy.h> // MPOL_BIND
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 
 //#define DEBUG_MSG
 
@@ -70,7 +78,7 @@ unknownNumaIdAndThrowException(const std::string& msg, const std::string& modeSt
     throw scene_rdl2::except::RuntimeError(ostr.str());
 }
 
-#ifndef PLATFORM_APPLE
+#ifndef SINGLE_NUMA_NODE
 std::string
 getSingleLine(const std::string& fileName, std::string& errMsg)
 {
@@ -92,9 +100,9 @@ getSingleLine(const std::string& fileName, std::string& errMsg)
     }
     return line;
 }
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 
-#ifndef PLATFORM_APPLE
+#ifndef SINGLE_NUMA_NODE
 std::vector<unsigned>
 getIdTbl(const std::string& infoFileName)
 //
@@ -121,7 +129,7 @@ getIdTbl(const std::string& infoFileName)
     }
     return idTbl; // idTbl is already sorted
 }
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 
 //------------------------------------------------------------------------------------------
 
@@ -138,12 +146,12 @@ getNumaNodeIdTbl(const std::string& modeStr)
     };
     
     if (modeStr == "localhost") {
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
         setTbl(1); // Mac is UMA, we return single id. 
-#else // !PLATFORM_APPLE    
+#else // !SINGLE_NUMA_NODE    
         constexpr const char* infoFileName = "/sys/devices/system/node/online";
         tbl = getIdTbl(infoFileName); // sorted
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
     } else if (modeStr == "ag") {
         setTbl(8);
     } else if (modeStr == "tin") {
@@ -169,7 +177,13 @@ getLocalhostNumaNodeMemSize(const unsigned numaNodeId)
 // Might throw an exception scene_rdl2::except::RuntimeError() if an error occurs
 //
 {    
-#ifdef PLATFORM_APPLE
+#if defined(_WIN32)
+    const long pages = sysconf(_SC_PHYS_PAGES);
+    if (pages == -1) {
+        throw scene_rdl2::except::RuntimeError("NumaUtil::getNumaNodeMemSize() sysconf(_SC_PHYS_PAGES) failed.");
+    }
+    return static_cast<size_t>(pages) * static_cast<size_t>(sysconf(_SC_PAGESIZE));
+#elif defined(PLATFORM_APPLE)
     // We assume Mac is single NUMA-node
     int64_t memSize = 0;
     size_t memSizeLen = sizeof(memSize);
@@ -181,7 +195,7 @@ getLocalhostNumaNodeMemSize(const unsigned numaNodeId)
         throw scene_rdl2::except::RuntimeError(ostr.str());
     }
     return static_cast<size_t>(memSize);
-#else // !PLATFORM_APPLE    
+#else // !SINGLE_NUMA_NODE    
     auto getInfoFileName = [&]() {
         constexpr const char* infoFilePrefix = "/sys/devices/system/node/node";
         std::ostringstream ostr;
@@ -208,7 +222,7 @@ getLocalhostNumaNodeMemSize(const unsigned numaNodeId)
         }
     }
     return 0;
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 }
 
 size_t
@@ -273,7 +287,7 @@ getNumaNodeMemSize(const std::string& modeStr, const unsigned numaNodeId)
 std::vector<unsigned>
 getLocalhostNumaNodeCpuIdTbl(const unsigned numaNodeId)
 {
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
     // We have to get total CPU count and assume all CPUs are belong to the single NUMA-node.
     unsigned totalCpu = std::thread::hardware_concurrency();
     std::vector<unsigned> cpuIdTbl;
@@ -282,7 +296,7 @@ getLocalhostNumaNodeCpuIdTbl(const unsigned numaNodeId)
         cpuIdTbl.push_back(i);
     }
     return cpuIdTbl;
-#else // !PLATFORM_APPLE    
+#else // !SINGLE_NUMA_NODE    
     auto getInfoFileName = [&]() {
         constexpr const char* infoFilePrefix = "/sys/devices/system/node/node";
         std::ostringstream ostr;
@@ -290,7 +304,7 @@ getLocalhostNumaNodeCpuIdTbl(const unsigned numaNodeId)
         return ostr.str();
     };
     return getIdTbl(getInfoFileName());
-#endif // end of !PLATFORM_APPLE 
+#endif // end of !SINGLE_NUMA_NODE 
 }
 
 std::vector<unsigned>
@@ -373,11 +387,11 @@ getLocalhostNumaNodeDistance(const unsigned numaNodeId)
 // Might throw an exception scene_rdl2::except::RuntimeError if an error occurs
 //
 {
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
     // We assume Mac as Single item with distance 10
     std::vector<int> distanceTbl(1,10);
     return distanceTbl;
-#else // !PLATFORM_APPLE    
+#else // !SINGLE_NUMA_NODE    
     auto getInfoFileName = [&]() {
         constexpr const char* infoFilePrefix = "/sys/devices/system/node/node";
         return infoFilePrefix + std::to_string(numaNodeId) + "/distance";
@@ -404,7 +418,7 @@ getLocalhostNumaNodeDistance(const unsigned numaNodeId)
     }
 
     return distanceTbl;
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 }
 
 std::vector<int>
@@ -467,7 +481,7 @@ getNumaNodeDistance(const std::string& modeStr, const unsigned numaNodeId)
 
 //------------------------------------------------------------------------------------------
 
-#ifndef PLATFORM_APPLE
+#ifndef SINGLE_NUMA_NODE
 long
 sysCallMBind(void* const addr,
              const unsigned long size,
@@ -481,9 +495,9 @@ sysCallMBind(void* const addr,
 {
     return syscall(__NR_mbind, addr, size, mode, nodeMask, maxNode, flags);
 }
-#endif // end !PLATFORM_APPLE
+#endif // end !SINGLE_NUMA_NODE
 
-#ifndef PLATFORM_APPLE
+#ifndef SINGLE_NUMA_NODE
 void*
 numaNodeMBind(const unsigned numaNodeId,
               void* const memory,
@@ -516,9 +530,9 @@ numaNodeMBind(const unsigned numaNodeId,
     }
     return memory;
 }
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 
-#ifndef PLATFORM_APPLE
+#ifndef SINGLE_NUMA_NODE
 long
 sysCallMovePages(const int pId,
                  const unsigned long count,
@@ -529,7 +543,7 @@ sysCallMovePages(const int pId,
 {
     return syscall(__NR_move_pages, pId, count, pages, nodes, status, flags);
 }
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 
 void*
 mmapMemory(const size_t size)
@@ -538,21 +552,21 @@ mmapMemory(const size_t size)
 //
 {
     // mmap returned address is always aligned by pagesize.
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
     void* const memory = mmap(nullptr,
                               size,
                               PROT_READ | PROT_WRITE,
                               MAP_PRIVATE | MAP_ANON,
                               -1,
                               0);
-#else // !PLATFORM_APPLE
+#else // !SINGLE_NUMA_NODE
     void* const memory = mmap(nullptr,
                               size,
                               PROT_READ | PROT_WRITE,
                               MAP_PRIVATE | MAP_ANONYMOUS,
                               -1,
                               0);
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
     if (memory == MAP_FAILED) {
         std::ostringstream ostr;
         ostr << "file:" << __FILE__ << " line:" << __LINE__ << " func:" << __FUNCTION__
@@ -598,11 +612,11 @@ NumaNode::alloc(const size_t size) const
 // Might throw an exception except::RuntimeError(std::string) if an error occurs
 //
 {
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
     return mmapMemory(size);
-#else // !PLATFORM_APPLE
+#else // !SINGLE_NUMA_NODE
     return numaNodeMBind(mNodeId, mmapMemory(size), size);
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 }
 
 void
@@ -639,9 +653,9 @@ NumaNode::alignedFree(void* const alignedMemory, const size_t size) const
 bool
 NumaNode::isBelongMem(void* const memory, const size_t size) const
 {
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
     return true; // always true
-#else // !PLATFORM_APPLE    
+#else // !SINGLE_NUMA_NODE    
     const size_t pageSize = getPageSize();
     size_t totalPages = size / pageSize;
     if (totalPages * pageSize < size) totalPages++;
@@ -665,7 +679,7 @@ NumaNode::isBelongMem(void* const memory, const size_t size) const
 
     return std::find_if(nodeIdTbl.begin(), nodeIdTbl.end(),
                         [&](int value) { return value != mNodeId; }) == nodeIdTbl.end();
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 }
 
 bool
@@ -673,12 +687,12 @@ NumaNode::isBelongCpu(const unsigned cpuId) const
 {
     if (isEmptyCPU()) return false;
 
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
     return true; // always true
-#else // !PLATFORM_APPLE    
+#else // !SINGLE_NUMA_NODE    
     if (cpuId < mCpuIdList.front() || mCpuIdList.back() < cpuId) return false;
     return std::find(mCpuIdList.begin(), mCpuIdList.end(), cpuId) != mCpuIdList.end();
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 }
 
 bool
@@ -771,10 +785,10 @@ NumaUtil::findNumaNodeByCpuId(const unsigned cpuId) const
 std::vector<unsigned>
 NumaUtil::genActiveNumaNodeIdTblByCpuIdTbl(const std::vector<unsigned>& cpuIdTbl) const
 {
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
     std::vector<unsigned> numaNodeIdTbl(1, 0);
     return numaNodeIdTbl;
-#else // !PLATFORM_APPLE    
+#else // !SINGLE_NUMA_NODE    
     std::vector<unsigned> workTbl = cpuIdTbl;
     std::sort(workTbl.begin(), workTbl.end());
 
@@ -807,16 +821,16 @@ NumaUtil::genActiveNumaNodeIdTblByCpuIdTbl(const std::vector<unsigned>& cpuIdTbl
     */
 
     return numaNodeIdTbl;
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 }
 
 // static function
 unsigned
 NumaUtil::findNumaNodeByMemAddr(void* addr)
 {
-#ifdef PLATFORM_APPLE
+#ifdef SINGLE_NUMA_NODE
     return 0; // return nodeId = 0
-#else // !PLATFORM_APPLE    
+#else // !SINGLE_NUMA_NODE    
     int numaNodeId;
     if (sysCallMovePages(0,
                          1,
@@ -830,7 +844,7 @@ NumaUtil::findNumaNodeByMemAddr(void* addr)
         throw except::RuntimeError(ostr.str());
     }
     return numaNodeId;
-#endif // end of !PLATFORM_APPLE
+#endif // end of !SINGLE_NUMA_NODE
 }
 
 std::string

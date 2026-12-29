@@ -12,7 +12,7 @@ target_sources(${target}
 
 target_link_libraries(${target}
     PRIVATE
-        OpenSSL::SSL
+        $<$<NOT:$<PLATFORM_ID:Windows>>:OpenSSL::SSL>
         ${PROJECT_NAME}::common_grid_util
 )
 

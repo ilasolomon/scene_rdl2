@@ -30,7 +30,9 @@ public:
     CPPUNIT_TEST(testFbCtrlDataSize);
     CPPUNIT_TEST(testFbCtrl);
     CPPUNIT_TEST(testFbH16);
+#ifndef _WIN32 // System V shared memory and semaphores are not available on Windows
     CPPUNIT_TEST(testFbOutput);
+#endif
     CPPUNIT_TEST_SUITE_END();
 
 protected:

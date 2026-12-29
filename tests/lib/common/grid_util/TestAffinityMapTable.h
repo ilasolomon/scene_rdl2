@@ -19,8 +19,10 @@ public:
     void testAffMapTblOpenTimeout();
 
     CPPUNIT_TEST_SUITE(TestAffinityMapTable);
+#ifndef _WIN32 // System V shared memory and semaphores are not available on Windows
     CPPUNIT_TEST(testAffMapTblOpen);
     CPPUNIT_TEST(testAffMapTblOpenTimeout); // needs 10 sec to finish due to internal timeout logic
+#endif
     CPPUNIT_TEST_SUITE_END();
     
 protected:    

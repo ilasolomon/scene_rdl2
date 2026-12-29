@@ -25,7 +25,7 @@ target_sources(${target}
 
 target_link_libraries(${target}
     PRIVATE
-        pthread
+        $<$<NOT:$<PLATFORM_ID:Windows>>:pthread>
         SceneRdl2::common_platform
         SceneRdl2::pdevunit
         SceneRdl2::render_util

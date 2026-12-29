@@ -48,12 +48,11 @@
   #pragma warning(disable:4127)
   // for warning C4996: 'sprintf': This function or variable may be unsafe.
   #pragma warning(disable:4996)
-  #define NOMINMAX
-  #define WIN32_LEAN_AND_MEAN
-  #include <windows.h>
-  #undef near
-  #undef far
+  // Declared here because <windows.h> defines macros which clash with names used in MoonRay.
+  extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();
+  extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(const char*);
   #include <process.h>
+  #include <chrono>
   #define TSLOG_TID (GetCurrentThreadId())
   #define TSLOG_PID _getpid()
   #define TSLOG_SYSTEM_PATH_SEPARATOR "\\"
@@ -97,15 +96,13 @@ private:
 #if defined(WIN32) || defined(_WIN32) || defined(_WIN64)
   std::string nowTime()
   {
-    const int32 MAX_LEN = 200;
-    char buffer[MAX_LEN];
-    if (GetTimeFormatA(LOCALE_USER_DEFAULT, 0, 0,
-                       "HH:mm:ss", buffer, MAX_LEN) == 0) {
-      return "Error in nowTime()";
-    }
-
+    char buffer[16];
+    const auto now = std::chrono::system_clock::now();
+    const std::time_t seconds = std::chrono::system_clock::to_time_t(now);
+    std::strftime(buffer, sizeof(buffer), "%H:%M:%S", std::localtime(&seconds));
+    const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
     char result[100] = {0};
-    std::snprintf(result, sizeof(result), "%s.%03ld", buffer, (long)(GetTickCount()) % 1000);
+    std::snprintf(result, sizeof(result), "%s.%03lld", buffer, ms % 1000);
     return result;
   }
 #else

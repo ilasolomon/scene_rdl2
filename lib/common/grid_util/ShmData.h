@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include <scene_rdl2/common/platform/Platform.h> // uid_t on Windows
+
 #include "Arg.h"
 #include "Parser.h"
 
+#include <array>
 #include <cstdint>
 #include <cstring> // memcpy
 #include <functional>
@@ -109,11 +112,8 @@ protected:
     }
     static std::string retrieveMessage(void* const topAddr, const size_t offset, const size_t msgSize)
     {
-        char msg[msgSize + 1];
-        const uintptr_t sourceAddr = reinterpret_cast<uintptr_t>(topAddr) + offset;
-        memcpy(msg, reinterpret_cast<void*>(sourceAddr), msgSize); // null terminated
-        msg[msgSize] = 0x0; // just in case
-        return std::string(msg);
+        const char* const source = reinterpret_cast<const char*>(reinterpret_cast<uintptr_t>(topAddr) + offset);
+        return std::string(source, strnlen(source, msgSize)); // null terminated, but check the size just in case
     }
 
     void setHash(const size_t offset, const Hash& hash) const

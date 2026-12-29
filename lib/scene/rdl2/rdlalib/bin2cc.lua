@@ -1,7 +1,10 @@
 -- Copyright 2023-2024 DreamWorks Animation LLC
 -- SPDX-License-Identifier: Apache-2.0
 
-local data = io.read("*all")
+-- A file rather than stdin, which is in text mode on Windows.
+local file = assert(io.open(arg[1], "rb"))
+local data = file:read("a")
+file:close()
 
 io.write("// Copyright 2023-2024 DreamWorks Animation LLC\n")
 io.write("// SPDX-License-Identifier: Apache-2.0\n")

@@ -120,6 +120,10 @@ void copyFile(const std::string& src, const std::string& dst);
  */
 inline bool isAbsolute(const std::string& filePath)
 {
+#if defined(_WIN32)
+    if (filePath.size() > 2 && filePath[1] == ':' && (filePath[2] == '/' || filePath[2] == '\\')) return true;
+    if (!filePath.empty() && filePath[0] == '\\') return true; // network path
+#endif
     return !filePath.empty() && filePath[0] == '/';
 }
 

@@ -95,8 +95,8 @@ public:
     void clear();
 
 protected:
-    static AttributeKey<SceneObjectVector> sLightsKey;
-    static AttributeKey<Bool> sDirectOnlyKey;
+    RDL2_API static AttributeKey<SceneObjectVector> sLightsKey;
+    RDL2_API static AttributeKey<Bool> sDirectOnlyKey;
 };
 
 const SceneObjectVector& LightSet::getLights() const { return get(sLightsKey); }

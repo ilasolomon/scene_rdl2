@@ -59,6 +59,17 @@ function(SceneRdl2_cxx_compile_options target)
             PUBLIC
                 -Wno-gnu-alignof-expression
         )
+    elseif (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC") # quoted, as MSVC is also a variable
+        target_compile_options(${target}
+            PRIVATE
+                /arch:AVX2                      # Specify the name of the target architecture
+                /fp:fast                        # The equivalent of GCC's -ffast-math
+                /bigobj                         # Allow more than 65,536 sections in an object file
+                /Zc:__cplusplus                 # Report the C++ standard in use
+                /Zc:preprocessor                # Standard behaviour for variadic macros
+                /utf-8
+                /wd4005 /wd4068 /wd4141 /wd4244 /wd4251 /wd4267 /wd4275 /wd4305 /wd4996
+        )
     elseif (CMAKE_CXX_COMPILER_ID STREQUAL Intel)
         target_compile_options(${target}
             # TODO: Some if not all of these should probably be PUBLIC
@@ -148,6 +159,10 @@ function(SceneRdl2_ispc_compile_options target)
                 PROPERTY
                     TARGET_OBJECTS ${ISPC_TARGET_OBJECTS})
     else ()
+        if(IsWindowsPlatform)
+            # ISPC's objects don't name the C runtime they need, as Microsoft's compiler's do.
+            target_link_libraries(${target} PRIVATE msvcrt vcruntime ucrt)
+        endif()
         target_compile_options(${target}
             PRIVATE
                 ${commonOptions}

@@ -555,8 +555,7 @@ SnapshotDeltaTestUtil<T, W>::allocVecValueAlign(const std::vector<T>& vec)
     static constexpr size_t alignedSize = 4096; // typical page size of x86-64 processors
 
     size_t size = vec.size() * sizeof(T);
-    void* addr;
-    posix_memalign(&addr, alignedSize, size);
+    void* addr = util::alignedMalloc(size, alignedSize);
 
     std::memcpy(addr, &vec[0], size);
     return addr;
@@ -569,8 +568,7 @@ SnapshotDeltaTestUtil<T, W>::allocVecWeightAlign(const std::vector<W>& vec)
     static constexpr size_t alignedSize = 4096; // typical page size of x86-64 processors
 
     size_t size = vec.size() * sizeof(W);
-    void* addr;
-    posix_memalign(&addr, alignedSize, size);
+    void* addr = util::alignedMalloc(size, alignedSize);
 
     std::memcpy(addr, &vec[0], size);
     return addr;
@@ -583,8 +581,7 @@ SnapshotDeltaTestUtil<T, W>::allocVecValueAlign(size_t w, size_t h, size_t numCh
     static constexpr size_t alignedSize = 4096;
 
     size_t size = w * h * numChan * sizeof(T);
-    void* addr;
-    posix_memalign(&addr, alignedSize, size);
+    void* addr = util::alignedMalloc(size, alignedSize);
     return addr;
 }
 
@@ -595,8 +592,7 @@ SnapshotDeltaTestUtil<T, W>::allocVecWeightAlign(size_t w, size_t h)
     static constexpr size_t alignedSize = 4096;
 
     size_t size = w * h * sizeof(W);
-    void* addr;
-    posix_memalign(&addr, alignedSize, size);
+    void* addr = util::alignedMalloc(size, alignedSize);
     return addr;
 }
 

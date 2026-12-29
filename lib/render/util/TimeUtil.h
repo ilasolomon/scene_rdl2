@@ -25,7 +25,8 @@ inline
 std::string
 timeStr(const struct timeval &tv, bool usec = true)
 {
-    struct tm *time_st = localtime(&tv.tv_sec);
+    const time_t sec = tv.tv_sec; // timeval doesn't use time_t on Windows
+    struct tm *time_st = localtime(&sec);
 
     static const char *month[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
     static const char *wday[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};

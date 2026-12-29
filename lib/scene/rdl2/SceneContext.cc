@@ -787,10 +787,15 @@ SceneContext::commitAllChanges()
 void
 SceneContext::loadAllSceneClasses()
 {
+#if defined(_WIN32)
+    constexpr char separator = ';'; // Paths start with "C:"
+#else
+    constexpr char separator = ':';
+#endif
     std::string remaining(getDsoPath());
     while (!remaining.empty()) {
         // Grab the next path entry.
-        std::size_t colonPos = remaining.find_first_of(':');
+        std::size_t colonPos = remaining.find_first_of(separator);
         std::string directory = remaining.substr(0, colonPos);
         std::filesystem::path p(directory);
         if (std::filesystem::exists(p)) {

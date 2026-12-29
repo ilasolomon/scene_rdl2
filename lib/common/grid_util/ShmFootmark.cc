@@ -168,7 +168,8 @@ ShmFootmark::currentTimeStr()
     struct timeval tv;
     gettimeofday(&tv, 0x0);
 
-    struct tm *time_st = localtime(&tv.tv_sec);
+    const time_t sec = tv.tv_sec; // timeval doesn't use time_t on Windows
+    struct tm *time_st = localtime(&sec);
 
     static std::string mon[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                 "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};

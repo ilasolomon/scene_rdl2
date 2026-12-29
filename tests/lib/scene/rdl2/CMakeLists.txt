@@ -49,8 +49,18 @@ SceneRdl2_link_options(${target})
 # Build the DSOs needed by the tests
 include(MoonrayDso)
 
+if(IsWindowsPlatform)
+    # The LibLaden DSOs need a function which is missing when they are loaded. Windows can't link them like that,
+    # so there it is in a DLL which isn't on the search path.
+    add_library(ImaginaryLib SHARED ImaginaryLib.cc)
+    set_target_properties(ImaginaryLib PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/ImaginaryLib)
+endif()
+
 function(make_test_dso name)
     moonray_dso_simple(${name} SKIP_INSTALL TEST_DSO SOURCE_DIR ${name} DEPENDENCIES SceneRdl2::scene_rdl2)
+    if(IsWindowsPlatform AND name MATCHES "^LibLaden")
+        target_link_libraries(${name} PUBLIC ImaginaryLib)
+    endif()
 endfunction()
 
 make_test_dso(BadObject)
@@ -80,5 +90,6 @@ make_test_dso(UpdateTracker)
 add_test(NAME ${target} COMMAND ${target})
 set_tests_properties(${target} PROPERTIES
     LABELS "unit"
-    WORKING_DIRECTORY $<TARGET_FILE_DIR:${target}>
+    # The test DSOs are here
+    WORKING_DIRECTORY $<IF:$<PLATFORM_ID:Windows>,${CMAKE_CURRENT_BINARY_DIR},$<TARGET_FILE_DIR:${target}>>
 )

@@ -23,8 +23,10 @@ public:
     CPPUNIT_TEST_SUITE(TestShmAffInfo);
     CPPUNIT_TEST(testAffInfoDataSize);
     CPPUNIT_TEST(testAffInfo);
+#ifndef _WIN32 // System V shared memory and semaphores are not available on Windows
     CPPUNIT_TEST(testAffInfoManager);
     CPPUNIT_TEST(testCoreAllocation);
+#endif
     CPPUNIT_TEST_SUITE_END();
 
 protected:

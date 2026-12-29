@@ -1,5 +1,6 @@
 // Copyright 2023-2025 DreamWorks Animation LLC
 // SPDX-License-Identifier: Apache-2.0
+#include <cstdint>
 #include "ValueContainerDequeue.h"
 
 #include <scene_rdl2/common/except/exceptions.h>

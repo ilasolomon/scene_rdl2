@@ -12,8 +12,22 @@
 #endif
 #endif
 
+// Macro for marking the static data of the scene_rdl2 library which other libraries use. Windows needs this for
+// data. Functions are exported without it, because of CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS.
+#if !defined(_WIN32)
+#define RDL2_API
+#elif defined(scene_rdl2_EXPORTS)
+#define RDL2_API __declspec(dllexport)
+#else
+#define RDL2_API __declspec(dllimport)
+#endif
+
 // Macro for marking symbols which should be exported from RDL2 DSOs.
+#if defined(_WIN32)
+#define RDL2_DSO_EXPORT __declspec(dllexport)
+#else
 #define RDL2_DSO_EXPORT __attribute__((visibility("default")))
+#endif
 
 // Marks the start of a block of SceneClass attribute declarations in an RDL2
 // DSO.

@@ -8,11 +8,22 @@
 #include <cerrno>
 #include <mutex>
 #include <system_error>
+#if defined(_WIN32)
+#include <shared_mutex>
+#else
 #include <pthread.h>
+#endif
 
 
 namespace fauxstd {
 
+#if defined(_WIN32)
+class shared_mutex_pthread : public std::shared_mutex
+{
+public:
+    void* native_handle() { return std::shared_mutex::native_handle(); }
+};
+#else
 class shared_mutex_pthread
 {
     pthread_rwlock_t mRWLock = PTHREAD_RWLOCK_INITIALIZER;
@@ -85,6 +96,8 @@ public:
 
     void* native_handle() { return &mRWLock; }
 };
+
+#endif
 
 class shared_mutex
 {

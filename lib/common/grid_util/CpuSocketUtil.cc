@@ -344,7 +344,7 @@ CpuSocketUtil::setupCpuInfo(const std::string& modeStr,  std::string& errMsg)
     std::vector<int> socketIdWorkTbl;
 
     if (modeStr == "localhost") {
-#ifdef PLATFORM_APPLE
+#if defined(PLATFORM_APPLE) || defined(_WIN32) // We assume a single socket
         const unsigned totalCpu = std::thread::hardware_concurrency();
         cpuIdWorkTbl.resize(totalCpu);
         std::iota(cpuIdWorkTbl.begin(), cpuIdWorkTbl.end(), 0);
