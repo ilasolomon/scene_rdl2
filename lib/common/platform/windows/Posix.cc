@@ -314,6 +314,9 @@ dlopen(const char* fileName, int)
     HMODULE module = size && size < MAX_PATH
         ? LoadLibraryExA(path, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)
         : LoadLibraryA(fileName);
+    // That searches the DLL's directory instead of the program's, where the libraries needed by
+    // MoonRay's DSOs are.
+    if (!module && GetLastError() == ERROR_MOD_NOT_FOUND) module = LoadLibraryA(path);
     if (!module) setError();
     return module;
 }
