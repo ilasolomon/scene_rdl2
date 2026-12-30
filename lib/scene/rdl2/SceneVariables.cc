@@ -14,6 +14,7 @@
 #include <scene_rdl2/common/except/exceptions.h>
 #include <scene_rdl2/render/util/GetEnv.h>
 
+#include <filesystem>
 #include <limits>
 #include <string>
 
@@ -1028,7 +1029,7 @@ SceneObjectInterface SceneVariables::declare(SceneClass& sceneClass)
     sceneClass.setMetadata(sTemporaryDirectory,
         SceneClass::sComment,
         "Define temporary directory name for temporary file generation. Use $TMPDIR environment variable value if this "
-        "variable is empty.If $TMPDIR is also empty, use /tmp");
+        "variable is empty.If $TMPDIR is also empty, use /tmp, or the user's temporary directory on Windows.");
 
     sPrimaryAov = sceneClass.declareAttribute<SceneObject*>("primary_aov", FLAGS_NONE, INTERFACE_RENDEROUTPUT);
     sceneClass.setMetadata(sPrimaryAov,
@@ -1484,9 +1485,14 @@ std::string SceneVariables::getTmpDir() const
         tmpDir = util::getenv<std::string>("TMPDIR");
     }
     if (tmpDir.empty()) {
+#if defined(_WIN32)
+        std::error_code error;
+        tmpDir = std::filesystem::temp_directory_path(error).generic_string();
+#else
         tmpDir = "/tmp";
+#endif
     }
-    if (tmpDir.back() == '/') {
+    if (!tmpDir.empty() && tmpDir.back() == '/') {
         tmpDir.pop_back();
     }
     return tmpDir;
