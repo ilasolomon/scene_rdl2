@@ -20,9 +20,17 @@ set(luacSources
     ${CMAKE_CURRENT_SOURCE_DIR}/rdlalib/transforms.lua)
 set(luaSources
     ${CMAKE_CURRENT_SOURCE_DIR}/rdlalib/bin2cc.lua)
+if(IsWindowsPlatform)
+    # Pipes are in text mode on Windows, which would corrupt the bytecode.
+    set(rdlalibCommands
+        COMMAND ${LUA_BIN_LUAC} -o rdlalib.luac ${luacSources}
+        COMMAND ${LUA_BIN_LUA} ${luaSources} rdlalib.luac > rdlalib.cc)
+else()
+    set(rdlalibCommands
+        COMMAND ${LUA_BIN_LUAC} -o - ${luacSources} | ${LUA_BIN_LUA} ${luaSources} > rdlalib.cc)
+endif()
 add_custom_command(
-    COMMAND ${LUA_BIN_LUAC} -o rdlalib.luac ${luacSources}
-    COMMAND ${LUA_BIN_LUA} ${luaSources} rdlalib.luac > rdlalib.cc
+    ${rdlalibCommands}
     DEPENDS ${luacSources} ${luaSources}
     OUTPUT rdlalib.cc
     COMMENT "Generates rdlalib.cc from lua souce")

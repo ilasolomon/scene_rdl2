@@ -1,8 +1,9 @@
 -- Copyright 2023-2024 DreamWorks Animation LLC
 -- SPDX-License-Identifier: Apache-2.0
 
--- A file rather than stdin, which is in text mode on Windows.
-local file = assert(io.open(arg[1], "rb"))
+-- Reads the file it's given, or stdin, which can't be used on Windows as it's
+-- in text mode there.
+local file = arg[1] and assert(io.open(arg[1], "rb")) or io.stdin
 local data = file:read("a")
 file:close()
 
